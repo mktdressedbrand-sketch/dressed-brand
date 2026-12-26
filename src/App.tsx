@@ -48,6 +48,7 @@ function AdminPanel({ userEmail, onClose }: { userEmail: string; onClose: () => 
     const { data: profile, error: profileError } = await supabase.from("staff_profiles").select("role").eq("user_id", (await supabase.auth.getUser()).data.user?.id).maybeSingle();
     if (profileError || profile?.role !== "admin") { setAllowed(false); return; }
     setAllowed(true);
+    await supabase.rpc("admin_expire_reservations");
     const [p, i, r, s] = await Promise.all([
       supabase.from("products").select("*").order("sku"),
       supabase.from("product_images").select("*").order("sort_order"),
@@ -120,6 +121,12 @@ function AdminPanel({ userEmail, onClose }: { userEmail: string; onClose: () => 
     const {error}=await supabase.rpc("admin_register_sale",{p_product_id:p.id,p_customer_name:customer_name,p_customer_phone:customer_phone,p_sale_price_cents:cents,p_notes:null});
     if(error)setError(error.message);else{setMessage("Venda registrada. O pagamento permanece pendente até confirmação.");await load();}
   }
+  function exportSalesCsv() {
+    const rows = [["SKU","Produto","Cliente","Valor","Pagamento","Data"], ...sales.map(s=>[s.products?.sku??"",s.products?.name??"",s.customer_name??"",String((s.sale_price_cents/100).toFixed(2)).replace(".",","),s.payment_status,new Date(s.sold_at).toLocaleString("pt-BR")])];
+    const csv = "\\uFEFF" + rows.map(row=>row.map(value=>\x60"\x24{String(value).replace(/"/g,'""')}"\x60).join(";")).join("\\n");
+    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));
+    const anchor=document.createElement("a");anchor.href=url;anchor.download="dressed-vendas.csv";anchor.click();URL.revokeObjectURL(url);
+  }
   async function markPaid(id:string) {
     if(!supabase)return;
     const {error}=await supabase.from("sales").update({payment_status:"paid"}).eq("id",id);
@@ -153,7 +160,7 @@ function AdminPanel({ userEmail, onClose }: { userEmail: string; onClose: () => 
     <div className="admin-list">{products.map(p=><article className="admin-product" key={p.id}><div className="admin-thumb">{images[p.id]?.[0]&&signedImages[images[p.id][0].id]?<img src={signedImages[images[p.id][0].id]} alt=""/>:<Package size={22}/>}</div><div className="admin-product-info"><b>{p.sku} · {p.name}</b><span>{p.category} · {p.size_label||"Tamanho não informado"} · {money(p.price_cents)}</span><small>Status: {p.status}{p.is_published?" · Publicada":""}</small></div><button className="outline-button" onClick={()=>startEdit(p)}><Pencil size={14}/> Editar</button>{p.status==="available"&&<button className="outline-button" onClick={()=>reserveProduct(p)}>Reservar</button>}{(p.status==="available"||p.status==="reserved")&&<button className="outline-button" onClick={()=>registerSale(p)}>Registrar venda</button>}</article>)}</div>
     <div className="admin-section-title"><div><small>ATENDIMENTO</small><h2>Reservas ativas</h2></div></div>
     {reservations.length?reservations.map(r=><div className="record-row" key={r.id}><span><b>{r.products?.sku} · {r.products?.name}</b><small>{r.customer_name} · {r.customer_phone} · até {new Date(r.expires_at).toLocaleString("pt-BR")}</small></span><button className="outline-button" onClick={()=>cancelReservation(r.id)}>Cancelar reserva</button></div>):<p className="muted">Nenhuma reserva ativa.</p>}
-    <div className="admin-section-title"><div><small>COMERCIAL</small><h2>Vendas recentes</h2></div></div>
+    <div className="admin-section-title"><div><small>COMERCIAL</small><h2>Vendas recentes</h2></div><button className="outline-button" onClick={exportSalesCsv}>Exportar CSV</button></div>
     {sales.length?sales.map(s=><div className="record-row" key={s.id}><span><b>{s.products?.sku} · {s.products?.name}</b><small>{s.customer_name} · {money(s.sale_price_cents)} · {s.payment_status==="paid"?"Pago":"Pendente"}</small></span>{s.payment_status==="pending"&&<button className="outline-button" onClick={()=>markPaid(s.id)}>Confirmar pagamento</button>}</div>):<p className="muted">Nenhuma venda registrada.</p>}
   </section>;
 }
