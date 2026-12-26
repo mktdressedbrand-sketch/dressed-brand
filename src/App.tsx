@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowUpRight, Search, LogIn, LogOut, Plus, Pencil, Package, X, ImagePlus, CheckCircle2 } from "lucide-react";
+import { ArrowUpRight, Search, LogOut, Plus, Pencil, Package, X, ImagePlus, CheckCircle2 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
 
 type Product = {
@@ -63,7 +63,7 @@ function AdminPanel({ userEmail, onClose }: { userEmail: string; onClose: () => 
     const paths = (i.data ?? []) as (ImageRow & {product_id:string})[];
     const signed: Record<string,string> = {};
     await Promise.all(paths.map(async row => {
-      const { data } = await supabase.storage.from("dressed-products").createSignedUrl(row.storage_path, 3600);
+      const { data } = await client.storage.from("dressed-products").createSignedUrl(row.storage_path, 3600);
       if (data?.signedUrl) signed[row.id] = data.signedUrl;
     }));
     setSignedImages(signed);
