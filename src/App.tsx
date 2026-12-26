@@ -123,7 +123,7 @@ function AdminPanel({ userEmail, onClose }: { userEmail: string; onClose: () => 
   }
   function exportSalesCsv() {
     const rows = [["SKU","Produto","Cliente","Valor","Pagamento","Data"], ...sales.map(s=>[s.products?.sku??"",s.products?.name??"",s.customer_name??"",String((s.sale_price_cents/100).toFixed(2)).replace(".",","),s.payment_status,new Date(s.sold_at).toLocaleString("pt-BR")])];
-    const csv = "\\uFEFF" + rows.map(row=>row.map(value=>\x60"\x24{String(value).replace(/"/g,'""')}"\x60).join(";")).join("\\n");
+    const csv = "\\uFEFF" + rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(";")).join("\\n");
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));
     const anchor=document.createElement("a");anchor.href=url;anchor.download="dressed-vendas.csv";anchor.click();URL.revokeObjectURL(url);
   }
