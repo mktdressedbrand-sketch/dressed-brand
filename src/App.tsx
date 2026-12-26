@@ -76,7 +76,7 @@ function AdminPanel({ userEmail, onClose }: { userEmail: string; onClose: () => 
     setBusy(true); setError(""); setMessage("");
     let measurements: Record<string,string> = {};
     try { measurements = form.measurements.trim()?JSON.parse(form.measurements):{}; if (!measurements || Array.isArray(measurements) || typeof measurements !== "object") throw new Error(); } catch { setError("Medidas precisam estar em formato JSON válido."); setBusy(false); return; }
-    const toCents = (v:string) => Math.round(Number(v.replace(/\./g,"").replace(",", "."))*100);
+    const toCents = (v:string) => Math.round(Number(v.replace(/[.]/g,"").replace(",", "."))*100);
     const payload = {sku:form.sku.trim().toUpperCase(),name:form.name.trim(),category:form.category,description:form.description.trim(),size_label:form.size_label.trim()||null,composition:form.composition.trim()||null,price_cents:toCents(form.price||"0"),cost_cents:toCents(form.cost||"0"),status:form.status,is_published:form.is_published&&form.status==="available",measurements};
     const result = editing
       ? await supabase.from("products").update(payload).eq("id",editing.id).select("id").single()
@@ -123,7 +123,7 @@ function AdminPanel({ userEmail, onClose }: { userEmail: string; onClose: () => 
   }
   function exportSalesCsv() {
     const rows = [["SKU","Produto","Cliente","Valor","Pagamento","Data"], ...sales.map(s=>[s.products?.sku??"",s.products?.name??"",s.customer_name??"",String((s.sale_price_cents/100).toFixed(2)).replace(".",","),s.payment_status,new Date(s.sold_at).toLocaleString("pt-BR")])];
-    const csv = "\\uFEFF" + rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(";")).join("\\n");
+    const csv = "\uFEFF" + rows.map(row=>row.map(value=>'"'+String(value).replace(/"/g,'""')+'"').join(";")).join("\n");
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));
     const anchor=document.createElement("a");anchor.href=url;anchor.download="dressed-vendas.csv";anchor.click();URL.revokeObjectURL(url);
   }
